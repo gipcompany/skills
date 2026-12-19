@@ -1306,6 +1306,47 @@ echo "done criteria marker wording (SKILL.md, references)"
   rm -rf "$d"
 }
 
+echo "ready-for-goal check asks nothing (SKILL.md, references, README)"
+{
+  # A kabeuchi always exists to hand its target to /goal, and every gap the
+  # check reports is closed. So no file may bring back the two questions the
+  # check used to ask: whether the target is meant for /goal, and which gaps
+  # to close (or that the user decides gap by gap).
+  SKILL_MD="${HERE}/../SKILL.md"
+  REF="${HERE}/../references/ready-for-goal.md"
+  README_MD="${HERE}/../../../README.md"
+  asked=(
+    'Is this target meant to be handed to /goal'
+    'Which of these do you want to close'
+    'the user decides** whether to close'
+    'The user decides, gap by gap'
+    'You decide, gap by gap'
+    'when you answer "no"'
+  )
+  # asks <file>: exit 0 if the file still carries any of the old questions.
+  asks() {
+    local phrase
+    for phrase in "${asked[@]}"; do
+      grep -qF -- "$phrase" "$1" && return 0
+    done
+    return 1
+  }
+  for f in "$SKILL_MD" "$REF" "$README_MD"; do
+    if asks "$f"; then bad "$(basename "$f") still asks about the ready-for-goal check"
+    else ok "$(basename "$f") asks nothing about the ready-for-goal check"; fi
+  done
+
+  # The check fails when an old question comes back.
+  d="$(mktemp -d)"
+  printf 'Closing them now.\nWhich of these do you want to close? The rest go to Known gaps.\n' >"$d/ref.md"
+  rc=0; asks "$d/ref.md" || rc=$?
+  assert_eq "a display that asks which gaps to close fails the check" "0" "$rc"
+  printf 'Closing them now, one at a time.\n' >"$d/ref.md"
+  rc=0; asks "$d/ref.md" || rc=$?
+  assert_eq "a display that closes every gap passes the check" "1" "$rc"
+  rm -rf "$d"
+}
+
 echo
 printf 'total: %d passed, %d failed, %d skipped\n' "$pass" "$fail" "$skipped"
 [ "$fail" -eq 0 ]
